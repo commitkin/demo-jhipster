@@ -1,4 +1,4 @@
-name: Commitkin compatibility
+name: Commitkin compatibility for JHipster lint
 run-name: Commitkin ${{ inputs.execution }}
 on:
   workflow_dispatch:
