@@ -1,0 +1,459 @@
+/**
+ * Copyright 2013-2026 the original author or authors from the JHipster project.
+ *
+ * This file is part of the JHipster project, see https://www.jhipster.tech/
+ * for more information.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { before, describe, expect, it } from 'esmocha';
+import { basename, join } from 'node:path';
+import { createSecureContext } from 'node:tls';
+
+import { PRIORITY_NAMES } from '../base-application/priorities.ts';
+import { asPostWritingTask } from '../base-application/support/task-type-inference.ts';
+import { SERVER_MAIN_SRC_DIR } from '../generator-constants.ts';
+import { filterBasicServerGenerators } from '../server/__test-support/index.ts';
+
+import Generator from './generator.ts';
+import type { Entity as SpringBootEntity } from './types.d.ts';
+
+import { checkEnforcements, shouldSupportFeatures, testBlueprintSupport } from '#test-support';
+import { createTestHelpers, typedResult } from '#testing';
+
+const generator = basename(import.meta.dirname);
+
+const helpers = createTestHelpers<Generator>({
+  importMeta: import.meta,
+});
+const runResult = typedResult<Generator>();
+
+describe(`generator - ${generator}`, () => {
+  shouldSupportFeatures(Generator);
+  describe('blueprint support', () => testBlueprintSupport(generator));
+  checkEnforcements({}, generator);
+
+  describe('addTestSpringFactory', () => {
+    before(async () => {
+      await helpers
+        .runJHipster(generator)
+        .withJHipsterConfig()
+        .withMockedJHipsterGenerators()
+        .withSkipWritingPriorities()
+        .withTask(
+          'postWriting',
+          asPostWritingTask(function ({ source }) {
+            source.addTestSpringFactory!({ key: 'key', value: 'first.value' });
+            source.addTestSpringFactory!({ key: 'key', value: 'second.value' });
+            // Existing value should not be added again
+            source.addTestSpringFactory!({ key: 'key', value: 'second.value' });
+          }),
+        );
+    });
+
+    it('should add a test spring factory', () => {
+      expect(runResult.getSnapshot('**/spring.factories')).toMatchSnapshot();
+    });
+  });
+  describe('KeyStore', () => {
+    const keyStoreFile = 'src/main/resources/config/tls/keystore.p12';
+
+    describe('without an existing KeyStore', () => {
+      before(async () => {
+        await helpers.runJHipster(generator).withJHipsterConfig({ skipClient: true }).withOptions({ fakeKeytool: false });
+      });
+
+      it('should write a PKCS#12 KeyStore that loads with the password', () => {
+        const pfx = runResult.fs.read(join(runResult.cwd, keyStoreFile), { raw: true });
+        expect(() => createSecureContext({ pfx, passphrase: 'password' })).not.toThrow();
+        expect(() => createSecureContext({ pfx, passphrase: 'wrong' })).toThrow('mac verify failure');
+      });
+    });
+
+    describe('with an existing KeyStore', () => {
+      before(async () => {
+        await helpers
+          .runJHipster(generator)
+          .withJHipsterConfig({ skipClient: true })
+          .withFiles({ [keyStoreFile]: 'existing' })
+          .withOptions({ fakeKeytool: false });
+      });
+
+      it('should leave it unchanged', () => {
+        runResult.assertFileContent(keyStoreFile, /^existing$/);
+      });
+    });
+  });
+
+  describe('with jwt', () => {
+    before(async () => {
+      await helpers
+        .runJHipster(generator)
+        .withJHipsterConfig({ authenticationType: 'jwt' })
+        .withMockedSource({ except: ['addTestSpringFactory'] })
+        .withMockedJHipsterGenerators({ filter: filterBasicServerGenerators });
+    });
+
+    it('should match generated files snapshot', () => {
+      expect(runResult.getStateSnapshot()).toMatchSnapshot();
+    });
+
+    it('should use the supported prometheus registry dependency', () => {
+      const javaDefinitions = runResult.sourceCallsArg.addJavaDefinitions.flat();
+      const dependencies = javaDefinitions.flatMap(definition => {
+        if (definition && typeof definition === 'object' && 'dependencies' in definition && Array.isArray(definition.dependencies)) {
+          return definition.dependencies;
+        }
+        return [];
+      });
+
+      expect(dependencies).toEqual(
+        expect.arrayContaining([expect.objectContaining({ groupId: 'io.micrometer', artifactId: 'micrometer-registry-prometheus' })]),
+      );
+      expect(dependencies).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ groupId: 'io.micrometer', artifactId: 'micrometer-registry-prometheus-simpleclient' }),
+        ]),
+      );
+    });
+
+    it('should match application snapshot', () => {
+      expect(runResult.application).toMatchSnapshot({
+        user: expect.any(Object),
+        authority: expect.any(Object),
+        userManagement: expect.any(Object),
+        jhipsterPackageJson: expect.any(Object),
+        jwtSecretKey: expect.any(String),
+        springBootDependencies: expect.any(Object),
+        addLanguageCallbacks: expect.any(Array),
+        supportedLanguages: expect.any(Array),
+      });
+    });
+  });
+
+  describe('with oauth2', () => {
+    before(async () => {
+      await helpers
+        .runJHipster(generator)
+        .withJHipsterConfig({ authenticationType: 'oauth2' })
+        .withMockedSource({ except: ['addTestSpringFactory'] })
+        .withMockedJHipsterGenerators({ filter: filterBasicServerGenerators });
+    });
+
+    it('should match generated files snapshot', () => {
+      expect(runResult.getStateSnapshot()).toMatchSnapshot();
+    });
+
+    it('should match application snapshot', () => {
+      expect(runResult.application).toMatchSnapshot({
+        jhipsterPackageJson: expect.any(Object),
+        springBootDependencies: expect.any(Object),
+        addLanguageCallbacks: expect.any(Array),
+        supportedLanguages: expect.any(Array),
+      });
+    });
+  });
+
+  describe('with a mapstruct expression containing escaped quotes (#24910)', () => {
+    before(async () => {
+      await helpers.runJHipster(generator).withJHipsterConfig({ skipClient: true }, [
+        {
+          name: 'StreamRights',
+          changelogDate: '20160926101213',
+          dto: 'mapstruct',
+          fields: [
+            { fieldName: 'name', fieldType: 'String' },
+            {
+              fieldName: 'details',
+              fieldType: 'String',
+              // The expression is written as a java string literal, like the JDL `@MapstructExpression("java(\\" | \\")")`.
+              options: { mapstructExpression: 'java(s.getId() + \\" | \\" + s.getName())' },
+            },
+            // Bare quotes and doubly escaped quotes (a `jhipster info` copy) are escaped once.
+            { fieldName: 'bare', fieldType: 'String', options: { mapstructExpression: 'java(s.getId() + " | " + s.getName())' } },
+            {
+              fieldName: 'doubled',
+              fieldType: 'String',
+              options: { mapstructExpression: 'java(s.getId() + \\\\" | \\\\" + s.getName())' },
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('should escape every quote of the expressions exactly once', () => {
+      const mapper = `${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/service/mapper/StreamRightsMapper.java`;
+      runResult.assertFileContent(mapper, 'target = "details", expression = "java(s.getId() + \\" | \\" + s.getName())"');
+      runResult.assertFileContent(mapper, 'target = "bare", expression = "java(s.getId() + \\" | \\" + s.getName())"');
+      runResult.assertFileContent(mapper, 'target = "doubled", expression = "java(s.getId() + \\" | \\" + s.getName())"');
+    });
+  });
+
+  describe('with eager load relationship and no pagination', () => {
+    before(async () => {
+      await helpers.runJHipster(generator).withJHipsterConfig({ skipClient: true }, [
+        { name: 'Parent', changelogDate: '20160926101210', fields: [{ fieldName: 'name', fieldType: 'String' }] },
+        {
+          name: 'ServicedChild',
+          changelogDate: '20160926101212',
+          service: 'serviceImpl',
+          fields: [{ fieldName: 'name', fieldType: 'String' }],
+          relationships: [
+            { relationshipName: 'parent', otherEntityName: 'Parent', relationshipType: 'many-to-one', otherEntityField: 'name' },
+          ],
+        },
+        {
+          name: 'Child',
+          changelogDate: '20160926101211',
+          fields: [{ fieldName: 'name', fieldType: 'String' }],
+          relationships: [
+            { relationshipName: 'parent', otherEntityName: 'Parent', relationshipType: 'many-to-one', otherEntityField: 'name' },
+          ],
+        },
+      ]);
+    });
+
+    it('should eagerly load the relationships from the repository', () => {
+      runResult.assertFileContent(
+        `${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/web/rest/ChildResource.java`,
+        `        if (eagerload) {
+            return childRepository.findAllWithEagerRelationships();
+        } else {
+            return childRepository.findAll();
+        }`,
+      );
+    });
+
+    it('should eagerly load the relationships from the service', () => {
+      runResult.assertFileContent(
+        `${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/web/rest/ServicedChildResource.java`,
+        `        if (eagerload) {
+            return servicedChildService.findAllWithEagerRelationships();
+        } else {
+            return servicedChildService.findAll();
+        }`,
+      );
+      runResult.assertFileContent(
+        `${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/service/ServicedChildService.java`,
+        'List<ServicedChild> findAllWithEagerRelationships();',
+      );
+      runResult.assertFileContent(
+        `${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/service/impl/ServicedChildServiceImpl.java`,
+        `    public List<ServicedChild> findAllWithEagerRelationships() {
+        return servicedChildRepository.findAllWithEagerRelationships();
+    }`,
+      );
+    });
+  });
+
+  for (const reactive of [false, true]) {
+    describe(`with ${reactive ? 'reactive ' : ''}entities in different packages`, () => {
+      before(async () => {
+        await helpers.runJHipster(generator).withJHipsterConfig({ skipClient: true, reactive }, [
+          {
+            name: 'Parent',
+            entityPackage: 'parent',
+            changelogDate: '20160926101210',
+            fields: [{ fieldName: 'name', fieldType: 'String' }],
+          },
+          {
+            name: 'Child',
+            entityPackage: 'child',
+            changelogDate: '20160926101211',
+            jpaMetamodelFiltering: true,
+            fields: [{ fieldName: 'name', fieldType: 'String' }],
+            relationships: [
+              {
+                relationshipName: 'parent',
+                otherEntityName: 'Parent',
+                relationshipType: 'many-to-one',
+                relationshipValidateRules: 'required',
+              },
+              { relationshipName: 'user', otherEntityName: 'User', relationshipType: 'many-to-one' },
+            ],
+          },
+        ]);
+      });
+
+      it('should import the related entities from their own packages in the integration test', () => {
+        const childResourceIT = 'src/test/java/com/mycompany/myapp/child/web/rest/ChildResourceIT.java';
+        runResult.assertFileContent(childResourceIT, 'import com.mycompany.myapp.parent.domain.Parent;');
+        runResult.assertFileContent(childResourceIT, 'import com.mycompany.myapp.parent.web.rest.ParentResourceIT;');
+        runResult.assertFileContent(childResourceIT, 'import com.mycompany.myapp.domain.User;');
+        runResult.assertFileContent(childResourceIT, 'import com.mycompany.myapp.web.rest.UserResourceIT;');
+        runResult.assertNoFileContent(childResourceIT, 'import com.mycompany.myapp.child.domain.Parent;');
+        runResult.assertNoFileContent(childResourceIT, 'import com.mycompany.myapp.child.domain.User;');
+        if (reactive) {
+          runResult.assertFileContent(childResourceIT, 'import com.mycompany.myapp.parent.repository.ParentRepository;');
+          runResult.assertNoFileContent(childResourceIT, 'import com.mycompany.myapp.child.repository.ParentRepository;');
+        }
+      });
+
+      it('should make the integration tests referenced from another package public', () => {
+        runResult.assertFileContent(
+          'src/test/java/com/mycompany/myapp/parent/web/rest/ParentResourceIT.java',
+          'public class ParentResourceIT',
+        );
+        runResult.assertFileContent('src/test/java/com/mycompany/myapp/web/rest/UserResourceIT.java', 'public class UserResourceIT');
+        runResult.assertNoFileContent(
+          'src/test/java/com/mycompany/myapp/child/web/rest/ChildResourceIT.java',
+          'public class ChildResourceIT',
+        );
+      });
+    });
+  }
+
+  for (const reactive of [false, true]) {
+    describe(`with ${reactive ? 'reactive ' : ''}filtering and a relationship to the same entity`, () => {
+      before(async () => {
+        await helpers.runJHipster(generator).withJHipsterConfig({ skipClient: true, reactive }, [
+          {
+            name: 'Node',
+            changelogDate: '20160926101210',
+            jpaMetamodelFiltering: true,
+            fields: [{ fieldName: 'name', fieldType: 'String' }],
+            relationships: [{ relationshipName: 'parent', otherEntityName: 'Node', relationshipType: 'many-to-one' }],
+          },
+        ]);
+      });
+
+      it('should import the entity only once in the integration test', () => {
+        const nodeResourceIT = 'src/test/java/com/mycompany/myapp/web/rest/NodeResourceIT.java';
+        runResult.assertFileContent(nodeResourceIT, 'import com.mycompany.myapp.domain.Node;');
+        runResult.assertNoFileContent(
+          nodeResourceIT,
+          /import com\.mycompany\.myapp\.domain\.Node;[\s\S]*import com\.mycompany\.myapp\.domain\.Node;/,
+        );
+      });
+    });
+  }
+
+  for (const reactive of [false, true]) {
+    describe(`with ${reactive ? 'reactive ' : ''}filtering and non-adjacent fields sharing a custom filter`, () => {
+      before(async () => {
+        await helpers
+          .runJHipster(generator)
+          .withMockedSource({ except: ['addTestSpringFactory'] })
+          .withMockedJHipsterGenerators({ filter: filterBasicServerGenerators })
+          .withJHipsterConfig({ skipClient: true, reactive }, [
+            {
+              name: 'Shop',
+              changelogDate: '20160926101210',
+              jpaMetamodelFiltering: true,
+              fields: [
+                { fieldName: 'status', fieldType: 'ShopStatus', fieldValues: 'OPEN,CLOSED' },
+                { fieldName: 'opensAt', fieldType: 'LocalTime' },
+                { fieldName: 'kind', fieldType: 'ShopKind', fieldValues: 'RETAIL,ONLINE' },
+                { fieldName: 'previousStatus', fieldType: 'ShopStatus', fieldValues: 'OPEN,CLOSED' },
+                { fieldName: 'closesAt', fieldType: 'LocalTime' },
+              ],
+            },
+          ]);
+      });
+
+      it('should prepare one custom filter per type', () => {
+        const types = (runResult.entities!.Shop as SpringBootEntity).entityJavaCustomFilters.map(({ type }) => type);
+        expect(types).toEqual([...new Set(types)]);
+      });
+    });
+  }
+
+  describe('source api', () => {
+    describe('editJavaFile with springBeans', () => {
+      before(async () => {
+        await helpers
+          .runJHipster(generator)
+          .withJHipsterConfig({ skipClient: true })
+          .withTask(
+            'postWriting',
+            asPostWritingTask(function ({ source }) {
+              source.addApplicationPropertiesClass!({
+                propertyType: 'SomeNestedProperties',
+                classStructure: { enabled: ['Boolean', 'true'], tag: 'String' },
+              });
+            }),
+          );
+      });
+
+      it('should match file content snapshot', () => {
+        expect(runResult.getSnapshot('**/ApplicationProperties.java')).toMatchSnapshot();
+      });
+    });
+
+    describe('addApplicationYamlDocument', () => {
+      const content = `spring:\n  application:\n    name: myApp`;
+
+      before(async () => {
+        await helpers
+          .runJHipster(generator)
+          .withJHipsterConfig({ skipClient: true })
+          .withTask(
+            PRIORITY_NAMES.POST_WRITING,
+            asPostWritingTask(function ({ source }) {
+              source.addApplicationYamlDocument!(content);
+            }),
+          );
+      });
+
+      it('should inject content', () => {
+        runResult.assertFileContent('src/main/resources/config/application.yml', `---\n${content}`);
+      });
+    });
+  });
+
+  describe('prompts', () => {
+    describe('oauth2 and sql database should ask for syncUserWithIdp', () => {
+      before(async () => {
+        await helpers.runJHipster().withAnswers({ authenticationType: 'oauth2', databaseType: 'sql' }).withSkipWritingPriorities();
+      });
+
+      it('should match order', () => {
+        expect(runResult.askedQuestions.map(({ name }) => name)).toContain('syncUserWithIdp');
+      });
+    });
+
+    describe('oauth2 and no database should not ask for syncUserWithIdp', () => {
+      before(async () => {
+        await helpers.runJHipster().withAnswers({ authenticationType: 'oauth2', databaseType: 'no' }).withSkipWritingPriorities();
+      });
+
+      it('should match order', () => {
+        expect(runResult.askedQuestions.map(({ name }) => name)).not.toContain('syncUserWithIdp');
+      });
+    });
+  });
+
+  describe('with filtering entities', () => {
+    before(async () => {
+      await helpers
+        .runJHipster(generator)
+        .withMockedSource({ except: ['addTestSpringFactory'] })
+        .withMockedJHipsterGenerators({ filter: filterBasicServerGenerators })
+        .withJHipsterConfig({ skipClient: true }, [
+          { name: 'Foo', changelogDate: '20160926101210', jpaMetamodelFiltering: true, fields: [] },
+          { name: 'Bar', changelogDate: '20160926101211', dto: 'mapstruct', fields: [] },
+        ]);
+    });
+
+    it('should give an entity filtering without service a service class, without writing it to its config', () => {
+      runResult.assertFile(`${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/service/FooService.java`);
+      runResult.assertFile(`${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/service/FooQueryService.java`);
+      runResult.assertNoJsonFileContent('.jhipster/Foo.json', { service: 'serviceClass' });
+    });
+
+    it('should not give an entity with a dto a service', () => {
+      runResult.assertNoFile(`${SERVER_MAIN_SRC_DIR}com/mycompany/myapp/service/BarService.java`);
+    });
+  });
+});

@@ -1,0 +1,419 @@
+/**
+ * Copyright 2013-2026 the original author or authors from the JHipster project.
+ *
+ * This file is part of the JHipster project, see https://www.jhipster.tech/
+ * for more information.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import { before, describe, esmocha, expect, it } from 'esmocha';
+import { basename } from 'node:path';
+
+import { passthrough } from '@yeoman/transform';
+
+import EnvironmentBuilder from '../../cli/environment-builder.ts';
+
+import BaseGenerator from './index.ts';
+
+import { getCommandHelpOutput, shouldSupportFeatures } from '#test-support';
+import { defaultHelpers as helpers, result } from '#testing';
+
+const generator = basename(import.meta.dirname);
+
+describe(`generator - ${generator}`, () => {
+  shouldSupportFeatures(BaseGenerator);
+  describe('help', () => {
+    it('should print expected information', async () => {
+      expect(await getCommandHelpOutput()).toMatchSnapshot();
+    });
+  });
+
+  describe('EnvironmentBuilder', () => {
+    let envBuilder: EnvironmentBuilder;
+    before(async () => {
+      envBuilder = await EnvironmentBuilder.createDefaultBuilder();
+    });
+    it(`should be registered as jhipster:${generator} at yeoman-environment`, async () => {
+      expect(await envBuilder.getEnvironment().get(`jhipster:${generator}`)).toBe(BaseGenerator);
+    });
+  });
+
+  describe('skipPriorities', () => {
+    const initializing = esmocha.fn();
+    const prompting = esmocha.fn();
+    const writing = esmocha.fn();
+    const postWriting = esmocha.fn();
+
+    class CustomGenerator extends BaseGenerator {
+      get [BaseGenerator.INITIALIZING]() {
+        return { initializing };
+      }
+
+      get [BaseGenerator.PROMPTING]() {
+        return { prompting };
+      }
+
+      get [BaseGenerator.WRITING]() {
+        return { writing };
+      }
+
+      get [BaseGenerator.POST_WRITING]() {
+        return { postWriting };
+      }
+    }
+
+    before(async () => {
+      await helpers
+        .run(CustomGenerator)
+        .withJHipsterGenerators({ useDefaultMocks: true })
+        .withOptions({
+          skipPriorities: ['prompting', 'writing', 'postWriting'],
+        });
+    });
+
+    it('should not run the tasks of skipped priorities', () => {
+      expect(initializing).toHaveBeenCalled();
+      expect(prompting).not.toHaveBeenCalled();
+      expect(writing).not.toHaveBeenCalled();
+      expect(postWriting).not.toHaveBeenCalled();
+    });
+
+    describe('a priority registered outside base-core', () => {
+      const custom = esmocha.fn();
+
+      class CustomPriorityGenerator extends BaseGenerator {
+        constructor(args: any, options: any, features: any) {
+          super(args, options, features);
+          this.registerPriorities([{ priorityName: 'customPriority', queueName: 'jhipster:customPriority', before: 'writing' }]);
+        }
+
+        get '>customPriority'() {
+          return { custom };
+        }
+      }
+
+      it('should skip it by its priority name', async () => {
+        await helpers
+          .run(CustomPriorityGenerator)
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withOptions({ skipPriorities: ['customPriority'] });
+        expect(custom).not.toHaveBeenCalled();
+      });
+
+      it('should run it when another priority is skipped', async () => {
+        custom.mockClear();
+        await helpers
+          .run(CustomPriorityGenerator)
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withOptions({ skipPriorities: ['writing'] });
+        expect(custom).toHaveBeenCalled();
+      });
+    });
+
+    describe('transform queue', () => {
+      const transformed = esmocha.fn();
+
+      class TransformGenerator extends BaseGenerator {
+        get [BaseGenerator.DEFAULT]() {
+          return this.asDefaultTaskGroup({
+            queueTransform() {
+              this.queueTransformStream(
+                { name: 'test transform' },
+                passthrough(() => {
+                  transformed();
+                }),
+              );
+            },
+          });
+        }
+
+        get [BaseGenerator.WRITING]() {
+          return this.asWritingTaskGroup({
+            writing() {
+              this.writeDestination('foo.txt', 'foo');
+            },
+          });
+        }
+      }
+
+      it('should run the transform by default', async () => {
+        await helpers.run(TransformGenerator).withJHipsterGenerators({ useDefaultMocks: true });
+        expect(transformed).toHaveBeenCalled();
+      });
+
+      it('should skip the transform when the transform queue is skipped', async () => {
+        transformed.mockClear();
+        await helpers
+          .run(TransformGenerator)
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withOptions({ skipPriorities: ['transform'] });
+        expect(transformed).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('control', () => {
+    class CustomGenerator extends BaseGenerator {
+      beforeQueue() {
+        this.customLifecycle = true;
+      }
+    }
+
+    describe('.jhipsterOldVersion', () => {
+      let jhipsterOldVersion: string | undefined;
+
+      before(async () => {
+        await helpers
+          .run(CustomGenerator)
+          .withJHipsterConfig({ jhipsterVersion: '1.0.0' })
+          .commitFiles()
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withTask('postWriting', async function (this, { control }) {
+            ({ jhipsterOldVersion } = control);
+          });
+      });
+
+      it('have jhipsterOldVersion set correctly', async () => {
+        expect(jhipsterOldVersion).toBe('1.0.0');
+      });
+    });
+
+    describe('.cleanupFiles', () => {
+      let removeFiles: ReturnType<typeof esmocha.fn>;
+
+      before(async () => {
+        removeFiles = esmocha.fn();
+
+        await helpers
+          .run(CustomGenerator)
+          .withJHipsterConfig({ jhipsterVersion: '1.0.0' })
+          .commitFiles()
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withTask('postWriting', async function (this, { control }) {
+            control.removeFiles = removeFiles;
+            await control.cleanupFiles({
+              '1.0.1': [
+                '1.0.1-file.txt',
+                [true, '1.0.1-conditional-truthy-file1.txt', '1.0.1-conditional-truthy-file2.txt'],
+                [false, '1.0.1-conditional-falsy-file1.txt'],
+              ],
+            });
+          });
+      });
+
+      it('should call removeFiles', async () => {
+        expect(removeFiles.mock.lastCall).toMatchInlineSnapshot(`
+[
+  {
+    "oldVersion": "1.0.0",
+    "removedInVersion": "1.0.1",
+  },
+  "1.0.1-file.txt",
+  "1.0.1-conditional-truthy-file1.txt",
+  "1.0.1-conditional-truthy-file2.txt",
+]
+`);
+      });
+    });
+
+    describe('.cleanupBlueprintFiles of a blueprint, the control created by a jhipster generator', () => {
+      let removeFiles: ReturnType<typeof esmocha.fn>;
+
+      class BlueprintGenerator extends BaseGenerator {
+        rootGeneratorName() {
+          return 'generator-jhipster-foo';
+        }
+
+        get [BaseGenerator.POST_WRITING]() {
+          return this.asPostWritingTaskGroup({
+            async cleanup({ control }) {
+              control.removeFiles = removeFiles;
+              await control.cleanupBlueprintFiles({ '1.0.1': ['1.0.1-file.txt'] });
+            },
+          });
+        }
+      }
+
+      before(async () => {
+        removeFiles = esmocha.fn();
+
+        await helpers
+          .run(
+            class extends CustomGenerator {
+              rootGeneratorName() {
+                return 'generator-jhipster';
+              }
+
+              async beforeQueue() {
+                await super.beforeQueue();
+                // The version of the blueprint that generated the project, as storeBlueprintVersion records it.
+                this.getContextData('oldVersion:generator-jhipster-foo', { replacement: '1.0.0' });
+                // Composed like a side by side blueprint: its tasks are queued after the ones of this generator.
+                await this.composeWithJHipster('jhipster-foo:blueprint');
+              }
+            },
+          )
+          .withJHipsterConfig({ jhipsterVersion: '1.0.0' })
+          .commitFiles()
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withGenerators([[BlueprintGenerator, { namespace: 'jhipster-foo:blueprint' }]])
+          .withTask('initializing', () => {});
+      });
+
+      it('should remove the files with the old version of the blueprint', () => {
+        expect(removeFiles).toHaveBeenCalledWith({ oldVersion: '1.0.0', removedInVersion: '1.0.1' }, '1.0.1-file.txt');
+      });
+    });
+
+    describe('.cleanupBlueprintFiles of two blueprints', () => {
+      let removeFiles: ReturnType<typeof esmocha.fn>;
+
+      const createBlueprintGenerator = (rootGeneratorName: string, cleanup: Record<string, string[]>) =>
+        class extends BaseGenerator {
+          rootGeneratorName() {
+            return rootGeneratorName;
+          }
+
+          get [BaseGenerator.POST_WRITING]() {
+            return this.asPostWritingTaskGroup({
+              async cleanup({ control }) {
+                control.removeFiles = removeFiles;
+                await control.cleanupBlueprintFiles(cleanup);
+              },
+            });
+          }
+        };
+
+      before(async () => {
+        removeFiles = esmocha.fn();
+
+        await helpers
+          .run(
+            class extends CustomGenerator {
+              rootGeneratorName() {
+                return 'generator-jhipster';
+              }
+
+              async beforeQueue() {
+                await super.beforeQueue();
+                this.getContextData('oldVersion:generator-jhipster-foo', { replacement: '1.0.0' });
+                this.getContextData('oldVersion:generator-jhipster-bar', { replacement: '2.0.0' });
+                await this.composeWithJHipster('jhipster-foo:blueprint');
+                await this.composeWithJHipster('jhipster-bar:blueprint');
+              }
+            },
+          )
+          .withJHipsterConfig({ jhipsterVersion: '1.0.0' })
+          .commitFiles()
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withGenerators([
+            [createBlueprintGenerator('generator-jhipster-foo', { '1.0.1': ['foo-file.txt'] }), { namespace: 'jhipster-foo:blueprint' }],
+            [createBlueprintGenerator('generator-jhipster-bar', { '2.0.1': ['bar-file.txt'] }), { namespace: 'jhipster-bar:blueprint' }],
+          ])
+          .withTask('initializing', () => {});
+      });
+
+      it('should remove the files of each blueprint with its own old version', () => {
+        expect(removeFiles).toHaveBeenCalledTimes(2);
+        expect(removeFiles).toHaveBeenCalledWith({ oldVersion: '1.0.0', removedInVersion: '1.0.1' }, 'foo-file.txt');
+        expect(removeFiles).toHaveBeenCalledWith({ oldVersion: '2.0.0', removedInVersion: '2.0.1' }, 'bar-file.txt');
+      });
+    });
+
+    describe('.removeFiles', () => {
+      before(async () => {
+        await helpers
+          .run(CustomGenerator)
+          .withJHipsterConfig({ jhipsterVersion: '1.0.0' })
+          .withFiles({ 'diskFileToBeRemoved1.txt': 'foo', 'diskFileToBeRemoved2.txt': 'foo', 'diskFileNotToBeRemoved1.txt': 'foo' })
+          .commitFiles()
+          .withFiles({ 'memFsFileToBeRemoved1.txt': 'foo' })
+          .withJHipsterGenerators({ useDefaultMocks: true })
+          .withTask('postWriting', async function (this, { control }) {
+            await control.removeFiles({ removedInVersion: '1.0.0' }, 'diskFileNotToBeRemoved1.txt');
+            await control.removeFiles({ removedInVersion: '1.0.1' }, 'diskFileToBeRemoved1.txt', 'memFsFileToBeRemoved1.txt');
+            await control.removeFiles({ oldVersion: '0.1.0', removedInVersion: '1.0.0' }, 'diskFileToBeRemoved2.txt');
+          });
+      });
+
+      it('should remove files', () => {
+        result.assertNoFile('diskFileToBeRemoved1.txt');
+        result.assertNoFile('diskFileToBeRemoved2.txt');
+        result.assertNoFile('memFsFileToBeRemoved1.txt');
+      });
+      it('should not remove files', () => {
+        result.assertFile('diskFileNotToBeRemoved1.txt');
+      });
+      it('should match state snapshot', async () => {
+        expect(result.getStateSnapshot()).toMatchInlineSnapshot(`
+{
+  ".yo-rc.json": {
+    "stateCleared": "modified",
+  },
+  "diskFileNotToBeRemoved1.txt": {
+    "stateCleared": "modified",
+  },
+  "diskFileToBeRemoved1.txt": {
+    "state": "deleted",
+    "stateCleared": "modified",
+  },
+  "diskFileToBeRemoved2.txt": {
+    "state": "deleted",
+    "stateCleared": "modified",
+  },
+  "memFsFileToBeRemoved1.txt": {
+    "state": "deleted",
+  },
+}
+`);
+      });
+    });
+  });
+
+  describe('editorMetadata', () => {
+    class WritingGenerator extends BaseGenerator {
+      get [BaseGenerator.WRITING]() {
+        return this.asWritingTaskGroup({
+          write() {
+            this.writeDestination('written.txt', 'content');
+            this.editFile('edited.txt', { create: true }, () => 'content');
+          },
+        });
+      }
+    }
+
+    const editorMetadataOf = (file: string) => result.memFs.get(result.generator.destinationPath(file)).editorMetadata;
+
+    describe('by default', () => {
+      before(async () => {
+        await helpers.run(WritingGenerator).withJHipsterGenerators({ useDefaultMocks: true });
+      });
+
+      it('should attach empty metadata to written files', () => {
+        expect(editorMetadataOf('written.txt')).toEqual({});
+        expect(editorMetadataOf('edited.txt')).toEqual({});
+      });
+    });
+
+    describe('with removeNeedles config', () => {
+      before(async () => {
+        await helpers.run(WritingGenerator).withJHipsterConfig({ removeNeedles: true }).withJHipsterGenerators({ useDefaultMocks: true });
+      });
+
+      it('should attach removeNeedles to written files', () => {
+        expect(editorMetadataOf('written.txt')).toEqual({ removeNeedles: true });
+        expect(editorMetadataOf('edited.txt')).toEqual({ removeNeedles: true });
+      });
+    });
+  });
+});

@@ -1,0 +1,85 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+import { serverApiUrl } from 'app/config';
+import { inject, Service } from '@angular/core';
+<%_ if (authenticationTypeOauth2) { _%>
+import { Location } from '@angular/common';
+<%_ } _%>
+import { HttpClient<%- authenticationTypeOauth2 ? '' : ', HttpHeaders' %> } from '@angular/common/http';
+<%_ if (authenticationTypeOauth2) { _%>
+import { Observable } from 'rxjs';
+<%_ } else { _%>
+import { map, Observable } from 'rxjs';
+<%_ } _%>
+
+<%_ if (authenticationTypeOauth2) { _%>
+import { Logout } from './logout.model';
+<%_ } else { _%>
+import { Login } from './login.model';
+<%_ } _%>
+
+@Service()
+export class AuthServerProvider {
+  private readonly http = inject(HttpClient);
+<%_ if (authenticationTypeOauth2) { _%>
+  private readonly location = inject(Location);
+<%_ } _%>
+
+<%_ if (authenticationTypeOauth2) { _%>
+
+  login(): void {
+    // If you have configured multiple OIDC providers, then, you can update this URL to /login.
+    // It will show a Spring Security generated login page with links to configured OIDC providers.
+    window.location.href = `${window.location.origin}${this.location.prepareExternalUrl('oauth2/authorization/oidc')}`;
+  }
+
+  logout(): Observable<Logout> {
+    return this.http.post<Logout>(`${serverApiUrl}api/logout`, {});
+  }
+
+<%_ } else { _%>
+
+  login(credentials: Login): Observable<{}> {
+    const data =
+      `username=${encodeURIComponent(credentials.username)}` +
+      `&password=${encodeURIComponent(credentials.password)}` +
+      `&remember-me=${credentials.rememberMe ? 'true' : 'false'}` +
+      '&submit=Login';
+
+    const headers = new HttpHeaders().set('Content-Type', 'application/x-www-form-urlencoded');
+
+    return this.http.post(`${serverApiUrl}api/authentication`, data, { headers });
+  }
+
+  logout(): Observable<void> {
+    // logout from the server
+    return this.http.post(`${serverApiUrl}api/logout`, {}).pipe(
+      map(() => {
+        // to get a new CSRF token call the API
+        this.http.get(`${serverApiUrl}api/account`).subscribe({
+          error() {
+            // Handled by interceptor
+          },
+        });
+      })
+    );
+  }
+
+<%_ } _%>
+}

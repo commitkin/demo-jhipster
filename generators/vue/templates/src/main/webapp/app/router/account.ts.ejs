@@ -1,0 +1,76 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+import {Authority} from "@/shared/jhipster/constants";
+
+<%_ if (generateUserManagement) { _%>
+  const Register = () => import('@/account/register/register.vue');
+  const Activate = () => import('@/account/activate/activate.vue');
+  const ResetPasswordInit = () => import('@/account/reset-password/init/reset-password-init.vue');
+  const ResetPasswordFinish = () => import('@/account/reset-password/finish/reset-password-finish.vue');
+  const ChangePassword = () => import('@/account/change-password/change-password.vue');
+  const Settings = () => import('@/account/settings/settings.vue');
+  <%_ if (authenticationTypeSession) { _%>
+  const Sessions = () => import('@/account/sessions/sessions.vue');
+  <%_ } _%>
+<%_ } _%>
+
+export default [
+<%_ if (generateUserManagement) { _%>
+    {
+      path: '/register',
+      name: 'Register',
+      component: Register
+    },
+    {
+      path: '/account/activate',
+      name: 'Activate',
+      component: Activate
+    },
+    {
+      path: '/account/reset/request',
+      name: 'ResetPasswordInit',
+      component: ResetPasswordInit
+    },
+    {
+      path: '/account/reset/finish',
+      name: 'ResetPasswordFinish',
+      component: ResetPasswordFinish
+    },
+    {
+      path: '/account/password',
+      name: 'ChangePassword',
+      component: ChangePassword,
+      meta: { authorities: [Authority.USER] }
+    },
+  <%_ if (authenticationTypeSession) { _%>
+    {
+      path: '/account/sessions',
+      name: 'Sessions',
+      component: Sessions,
+      meta: { authorities: [Authority.USER] }
+    },
+  <%_ } _%>
+    {
+      path: '/account/settings',
+      name: 'Settings',
+      component: Settings,
+      meta: { authorities: [Authority.USER] }
+    }
+<%_ } _%>
+]

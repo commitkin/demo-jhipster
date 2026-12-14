@@ -1,0 +1,129 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { shallowMount } from '@vue/test-utils';
+import axios from 'axios';
+import { createTestingPinia } from '@pinia/testing';
+
+import { useStore } from '@/store';
+import Settings from './settings.vue';
+import { EMAIL_ALREADY_USED_TYPE } from '@/shared/jhipster/error.constants';
+
+type SettingsComponentType = InstanceType<typeof Settings>;
+
+const pinia = createTestingPinia({ stubActions: false });
+
+const store = useStore();
+
+const axiosStub = {
+  get: vi.spyOn(axios, 'get'),
+  post: vi.spyOn(axios, 'post'),
+};
+
+describe('Settings Component', () => {
+  let settings: SettingsComponentType;
+  const account = {
+    firstName: 'John',
+    lastName: 'Doe',
+    email: 'john.doe@jhipster.org',
+  };
+
+  beforeEach(() => {
+    axiosStub.get.mockResolvedValue({});
+    axiosStub.post.mockReset();
+
+    store.setAuthentication(account);
+    const wrapper = shallowMount(Settings, {
+      global: {
+        plugins: [pinia],
+      },
+    });
+    settings = wrapper.vm;
+  });
+
+  it('should send the current identity upon save', async () => {
+    // GIVEN
+    axiosStub.post.mockResolvedValue({});
+
+    // WHEN
+    await settings.save();
+    await settings.$nextTick();
+
+    // THEN
+    expect(axiosStub.post).toHaveBeenCalledWith('api/account', account);
+  });
+
+  it('should notify of success upon successful save', async () => {
+    // GIVEN
+    axiosStub.post.mockResolvedValue(account);
+
+    // WHEN
+    await settings.save();
+    await settings.$nextTick();
+
+    // THEN
+    expect(settings.error).toBeNull();
+    expect(settings.success).toBe('OK');
+  });
+
+  it('should notify of error upon failed save', async () => {
+    // GIVEN
+    const error = { response: { status: 417 } };
+    axiosStub.post.mockRejectedValue(error);
+
+    // WHEN
+    await settings.save();
+    await settings.$nextTick();
+
+    // THEN
+    expect(settings.error).toEqual('ERROR');
+    expect(settings.errorEmailExists).toBeNull();
+    expect(settings.success).toBeNull();
+  });
+
+  it('should notify of error upon error 400', async () => {
+    // GIVEN
+    const error = { response: { status: 400, data: {} } };
+    axiosStub.post.mockRejectedValue(error);
+
+    // WHEN
+    await settings.save();
+    await settings.$nextTick();
+
+    // THEN
+    expect(settings.error).toEqual('ERROR');
+    expect(settings.errorEmailExists).toBeNull();
+    expect(settings.success).toBeNull();
+  });
+
+  it('should notify of error upon email already used', async () => {
+    // GIVEN
+    const error = { response: { status: 400, data: { type: EMAIL_ALREADY_USED_TYPE } } };
+    axiosStub.post.mockRejectedValue(error);
+
+    // WHEN
+    await settings.save();
+    await settings.$nextTick();
+
+    // THEN
+    expect(settings.errorEmailExists).toEqual('ERROR');
+    expect(settings.error).toBeNull();
+    expect(settings.success).toBeNull();
+  });
+});

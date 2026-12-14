@@ -1,0 +1,196 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+package <%- packageName %>.config;
+
+import tech.jhipster.config.JHipsterConstants;
+<%_ if (databaseTypeNeo4j || databaseTypeCassandra || reactive) { _%>
+import java.util.Optional;
+<%_ } _%>
+<%_ if (databaseTypeCassandra) { _%>
+import com.datastax.oss.driver.api.core.CqlIdentifier;
+import com.datastax.oss.driver.api.core.CqlSession;
+import com.ing.data.cassandra.jdbc.CassandraDriver;
+import org.springframework.boot.cassandra.autoconfigure.CassandraConnectionDetails;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+<%_ } else if (databaseTypeNeo4j || reactive) { _%>
+import tech.jhipster.config.liquibase.AsyncSpringLiquibase;
+<%_ } else { _%>
+import tech.jhipster.config.liquibase.SpringLiquibaseUtil;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
+import org.springframework.boot.liquibase.autoconfigure.LiquibaseDataSource;
+import org.springframework.beans.factory.ObjectProvider;
+<%_ } _%>
+<%_ if (databaseTypeSql && reactive) { _%>
+import org.springframework.boot.r2dbc.autoconfigure.R2dbcProperties;
+import org.springframework.boot.jdbc.DataSourceBuilder;
+<%_ } _%>
+<%_ if (databaseTypeNeo4j) { _%>
+import liquibase.ext.neo4j.database.jdbc.Neo4jDriver;
+import org.springframework.boot.neo4j.autoconfigure.Neo4jProperties;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+<%_ } _%>
+
+import javax.sql.DataSource;
+<%_ if (!databaseTypeCassandra) { _%>
+import java.util.concurrent.Executor;
+<%_ } _%>
+
+import liquibase.integration.spring.SpringLiquibase;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+<%_ if (!databaseTypeCassandra) { _%>
+import org.springframework.beans.factory.annotation.Qualifier;
+<%_ } _%>
+import org.springframework.boot.liquibase.autoconfigure.LiquibaseProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+@Configuration
+public class LiquibaseConfiguration {
+
+    private static final Logger LOG = LoggerFactory.getLogger(LiquibaseConfiguration.class);
+<%_ if (databaseTypeCassandra) { _%>
+
+    private static final int LIQUIBASE_REQUEST_TIMEOUT_MILLIS = 20_000;
+<%_ } _%>
+
+    private final Environment env;
+
+    public LiquibaseConfiguration(Environment env) {
+        this.env = env;
+    }
+
+    @Bean
+    public SpringLiquibase liquibase(
+<%_ if (!databaseTypeCassandra) { _%>
+        @Qualifier("taskExecutor") Executor executor,
+<%_ } _%>
+        LiquibaseProperties liquibaseProperties,
+<%_ if (databaseTypeCassandra) { _%>
+        CassandraConnectionDetails connectionDetails,
+        // The application session creates the keyspace when it connects, liquibase must run after it to find the keyspace.
+        CqlSession session
+<%_ } else if (databaseTypeNeo4j) { _%>
+        Neo4jProperties dataSourceProperties
+<%_ } else if (reactive) { _%>
+        R2dbcProperties dataSourceProperties
+<%_ } else { _%>
+        @LiquibaseDataSource ObjectProvider<DataSource> liquibaseDataSource,
+        ObjectProvider<DataSource> dataSource,
+        ApplicationProperties applicationProperties,
+        DataSourceProperties dataSourceProperties
+<%_ } _%>
+    ) {
+
+<%_ if (databaseTypeCassandra) { _%>
+        // Repositories depend on the liquibase bean: the schema must exist before they are created, so liquibase runs synchronously.
+        SpringLiquibase liquibase = new SpringLiquibase();
+        liquibase.setDataSource(createLiquibaseDataSource(liquibaseProperties, connectionDetails, session));
+<%_ } else if (databaseTypeNeo4j || reactive) { _%>
+        SpringLiquibase liquibase = new AsyncSpringLiquibase(executor, env);
+        liquibase.setDataSource(createLiquibaseDataSource(liquibaseProperties, dataSourceProperties));
+<%_ } else { _%>
+        SpringLiquibase liquibase;
+        if (Boolean.TRUE.equals(applicationProperties.getLiquibase().getAsyncStart())) {
+            liquibase = SpringLiquibaseUtil.createAsyncSpringLiquibase(this.env, executor, liquibaseDataSource.getIfAvailable(), liquibaseProperties, dataSource.getIfUnique(), dataSourceProperties);
+        } else {
+            liquibase = SpringLiquibaseUtil.createSpringLiquibase(liquibaseDataSource.getIfAvailable(), liquibaseProperties, dataSource.getIfUnique(), dataSourceProperties);
+        }
+<%_ } _%>
+        liquibase.setChangeLog("classpath:config/liquibase/master.xml");
+        if (!CollectionUtils.isEmpty(liquibaseProperties.getContexts())) {
+            liquibase.setContexts(StringUtils.collectionToCommaDelimitedString(liquibaseProperties.getContexts()));
+        }
+        liquibase.setDefaultSchema(liquibaseProperties.getDefaultSchema());
+        liquibase.setLiquibaseSchema(liquibaseProperties.getLiquibaseSchema());
+        liquibase.setLiquibaseTablespace(liquibaseProperties.getLiquibaseTablespace());
+        liquibase.setDatabaseChangeLogLockTable(liquibaseProperties.getDatabaseChangeLogLockTable());
+        liquibase.setDatabaseChangeLogTable(liquibaseProperties.getDatabaseChangeLogTable());
+        liquibase.setDropFirst(liquibaseProperties.isDropFirst());
+        if (!CollectionUtils.isEmpty(liquibaseProperties.getLabelFilter())) {
+            liquibase.setLabelFilter(StringUtils.collectionToCommaDelimitedString(liquibaseProperties.getLabelFilter()));
+        }
+        liquibase.setChangeLogParameters(liquibaseProperties.getParameters());
+        liquibase.setRollbackFile(liquibaseProperties.getRollbackFile());
+        liquibase.setTestRollbackOnUpdate(liquibaseProperties.isTestRollbackOnUpdate());
+        if (env.matchesProfiles(JHipsterConstants.SPRING_PROFILE_NO_LIQUIBASE)) {
+            liquibase.setShouldRun(false);
+        } else {
+            liquibase.setShouldRun(liquibaseProperties.isEnabled());
+            LOG.debug("Configuring Liquibase");
+        }
+        return liquibase;
+    }
+<%_ if (databaseTypeNeo4j) { _%>
+
+    public DataSource createLiquibaseDataSource(LiquibaseProperties liquibaseProperties, Neo4jProperties dataSourceProperties) {
+        String url = Optional.ofNullable(liquibaseProperties.getUrl()).orElseGet(() -> "jdbc:neo4j:" + dataSourceProperties.getUri().toString());
+        String user = Optional.ofNullable(liquibaseProperties.getUser()).orElseGet(() -> dataSourceProperties.getAuthentication().getUsername());
+        String password = Optional.ofNullable(liquibaseProperties.getPassword()).orElseGet(() -> dataSourceProperties.getAuthentication().getPassword());
+
+        return new SimpleDriverDataSource(new Neo4jDriver(), url, user, password);
+    }
+<%_ } else if (databaseTypeCassandra) { _%>
+
+    public DataSource createLiquibaseDataSource(
+        LiquibaseProperties liquibaseProperties,
+        CassandraConnectionDetails connectionDetails,
+        CqlSession session
+    ) {
+        String url = Optional.ofNullable(liquibaseProperties.getUrl()).orElseGet(() -> {
+            CassandraConnectionDetails.Node contactPoint = connectionDetails.getContactPoints().getFirst();
+            String keyspaceName = session
+                .getKeyspace()
+                .map(CqlIdentifier::asInternal)
+                .orElseThrow(() -> new IllegalStateException("The Cassandra session is not bound to a keyspace, configure spring.cassandra.keyspace-name"));
+            return (
+                "jdbc:cassandra://" +
+                contactPoint.host() +
+                ":" +
+                contactPoint.port() +
+                "/" +
+                keyspaceName +
+                // The Liquibase compliance mode reports -1 affected rows for the changelog lock LWT update,
+                // otherwise liquibase-cassandra misreads the acquired lock and waits for it forever.
+                // Each changeSet is a schema change that must reach schema agreement, which does not fit in the
+                // driver's 2s default request timeout on a loaded machine.
+                "?compliancemode=Liquibase&requesttimeout=" +
+                LIQUIBASE_REQUEST_TIMEOUT_MILLIS +
+                "&localdatacenter=" +
+                connectionDetails.getLocalDatacenter()
+            );
+        });
+        String user = Optional.ofNullable(liquibaseProperties.getUser()).orElseGet(connectionDetails::getUsername);
+        String password = Optional.ofNullable(liquibaseProperties.getPassword()).orElseGet(connectionDetails::getPassword);
+
+        return new SimpleDriverDataSource(new CassandraDriver(), url, user, password);
+    }
+<%_ } else if (databaseTypeSql && reactive) { _%>
+
+    private static DataSource createLiquibaseDataSource(LiquibaseProperties liquibaseProperties, R2dbcProperties dataSourceProperties) {
+        String user = Optional.ofNullable(liquibaseProperties.getUser()).orElse(dataSourceProperties.getUsername());
+        String password = Optional.ofNullable(liquibaseProperties.getPassword()).orElse(dataSourceProperties.getPassword());
+
+        return DataSourceBuilder.create().url(liquibaseProperties.getUrl()).username(user).password(password).build();
+    }
+<%_ } _%>
+}

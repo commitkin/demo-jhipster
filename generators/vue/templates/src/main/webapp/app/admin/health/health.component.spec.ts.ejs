@@ -1,0 +1,110 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { shallowMount } from '@vue/test-utils';
+import axios from 'axios';
+
+import Health from './health.vue';
+import HealthService from './health.service';
+
+type HealthComponentType = InstanceType<typeof Health>;
+
+const axiosStub = {
+  get: vi.spyOn(axios, 'get'),
+};
+
+describe('Health Component', () => {
+  let health: HealthComponentType;
+
+  beforeEach(() => {
+    axiosStub.get.mockResolvedValue({});
+    const wrapper = shallowMount(Health, {
+      global: {
+        stubs: {
+          bModal: true,
+          'font-awesome-icon': true,
+          'health-modal': true,
+        },
+        directives: {
+          'b-modal': {},
+        },
+        provide: {
+          healthService: new HealthService(),
+        },
+      },
+    });
+    health = wrapper.vm;
+  });
+
+  describe('baseName and subSystemName', () => {
+    it('should return the basename when it has no sub system', () => {
+      expect(health.baseName('base')).toBe('base');
+    });
+
+    it('should return the basename when it has sub systems', () => {
+      expect(health.baseName('base.subsystem.system')).toBe('base');
+    });
+
+    it('should return the sub system name', () => {
+      expect(health.subSystemName('subsystem')).toBe('');
+    });
+
+    it('should return the subsystem when it has multiple keys', () => {
+      expect(health.subSystemName('subsystem.subsystem.system')).toBe(' - subsystem.system');
+    });
+  });
+
+  describe('getBadgeClass', () => {
+    it('should get badge class', () => {
+      const upBadgeClass = health.getBadgeClass('UP');
+      const downBadgeClass = health.getBadgeClass('DOWN');
+      expect(upBadgeClass).toEqual('bg-success');
+      expect(downBadgeClass).toEqual('bg-danger');
+    });
+  });
+
+  describe('refresh', () => {
+    it('should call refresh on init', async () => {
+      // GIVEN
+      axiosStub.get.mockResolvedValue({});
+
+      // WHEN
+      health.refresh();
+      await health.$nextTick();
+
+      // THEN
+      expect(axiosStub.get).toHaveBeenCalledWith('management/health');
+      await health.$nextTick();
+      expect(health.updatingHealth).toEqual(false);
+    });
+    it('should handle a 503 on refreshing health data', async () => {
+      // GIVEN
+      axiosStub.get.mockRejectedValue({});
+
+      // WHEN
+      health.refresh();
+      await health.$nextTick();
+
+      // THEN
+      expect(axiosStub.get).toHaveBeenCalledWith('management/health');
+      await health.$nextTick();
+      expect(health.updatingHealth).toEqual(false);
+    });
+  });
+});

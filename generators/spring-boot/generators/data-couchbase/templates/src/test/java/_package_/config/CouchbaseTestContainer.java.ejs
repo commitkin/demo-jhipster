@@ -1,0 +1,69 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+package <%- packageName %>.config;
+
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
+import org.testcontainers.containers.output.Slf4jLogConsumer;
+import org.testcontainers.couchbase.BucketDefinition;
+import org.testcontainers.couchbase.CouchbaseContainer;
+<%_ if (searchEngineCouchbase) { _%>
+import org.testcontainers.couchbase.CouchbaseService;
+<%_ } _%>
+
+@TestConfiguration(proxyBeanMethods = false)
+public class CouchbaseTestContainer {
+
+    public static final String BUCKET_NAME = "testBucket";
+<%_ if (searchEngineCouchbase) { _%>
+
+    /**
+     * Memory quota, in MB, for the search service.
+     *
+     * Testcontainers defaults every service to its minimum quota (256 MB for search), which is not enough to
+     * host one full-text index per entity: the search service throttles indexing as soon as it goes over the
+     * quota, mutations are never indexed and searches keep returning no result.
+     */
+    private static final int SEARCH_QUOTA_MB = 1024;
+<%_ } _%>
+
+    private static final CouchbaseContainer COUCHBASE_CONTAINER = (CouchbaseContainer) new CouchbaseContainer("<%- dockerContainers.couchbase %>")
+        .withBucket(new BucketDefinition(BUCKET_NAME))
+<%_ if (searchEngineCouchbase) { _%>
+        .withServiceQuota(CouchbaseService.SEARCH, SEARCH_QUOTA_MB)
+<%_ } _%>
+        .withLogConsumer(new Slf4jLogConsumer(LoggerFactory.getLogger(CouchbaseTestContainer.class)));
+
+    @Bean
+    @ServiceConnection
+    CouchbaseContainer couchbaseContainer() {
+        return COUCHBASE_CONTAINER;
+    }
+
+    @Bean
+    DynamicPropertyRegistrar couchbaseProperties(CouchbaseContainer couchbaseContainer) {
+        return registry -> {
+            registry.add("jhipster.database.couchbase.bucket-name", () -> BUCKET_NAME);
+            registry.add("jhipster.database.couchbase.scope-name", () -> "testScope");
+        };
+    }
+}

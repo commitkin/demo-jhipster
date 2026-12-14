@@ -1,0 +1,213 @@
+/**
+ * Copyright 2013-2026 the original author or authors from the JHipster project.
+ *
+ * This file is part of the JHipster project, see https://www.jhipster.tech/
+ * for more information.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { APPLICATION_TYPE_GATEWAY, APPLICATION_TYPE_MICROSERVICE, APPLICATION_TYPE_MONOLITH } from '../core/application-types.ts';
+import type { JDLApplicationOptionValue } from '../jdl/core/parsing/types/parsing.ts';
+
+import authenticationTypes from './authentication-types.ts';
+import buildToolTypes from './build-tool-types.ts';
+import cacheTypes from './cache-types.ts';
+import clientFrameworkTypes from './client-framework-types.ts';
+import databaseTypes from './database-types.ts';
+import searchEngineTypes from './search-engine-types.ts';
+import serviceDiscoveryTypes from './service-discovery-types.ts';
+import testFrameworkTypes from './test-framework-types.ts';
+import websocketTypes from './websocket-types.ts';
+
+const { CASSANDRA, COUCHBASE, MARIADB, MONGODB, MSSQL, MYSQL, NEO4J, ORACLE, POSTGRESQL, SQL, H2_DISK, H2_MEMORY } = databaseTypes;
+
+const NO_DATABASE = databaseTypes.NO;
+const { JWT, OAUTH2, SESSION } = authenticationTypes;
+const { MAVEN, GRADLE } = buildToolTypes;
+const { CAFFEINE, EHCACHE, HAZELCAST, INFINISPAN, MEMCACHED, REDIS } = cacheTypes;
+
+const NO_CACHE_PROVIDER = cacheTypes.NO;
+
+const { CYPRESS, PLAYWRIGHT, CUCUMBER, GATLING } = testFrameworkTypes;
+const { ANGULAR, REACT, VUE, SVELTE, NO } = clientFrameworkTypes;
+const { ELASTICSEARCH } = searchEngineTypes;
+
+const NO_SEARCH_ENGINE = searchEngineTypes.NO;
+const COUCHBASE_SEARCH_ENGINE = searchEngineTypes.COUCHBASE;
+
+const { EUREKA, CONSUL } = serviceDiscoveryTypes;
+
+const NO_SERVICE_DISCOVERY = serviceDiscoveryTypes.NO;
+
+const { SPRING_WEBSOCKET } = websocketTypes;
+
+const NO_WEBSOCKET = websocketTypes.NO;
+
+const optionNames = {
+  APPLICATION_TYPE: 'applicationType',
+  AUTHENTICATION_TYPE: 'authenticationType',
+  BASE_NAME: 'baseName',
+  BLUEPRINT: 'blueprint',
+  BLUEPRINTS: 'blueprints',
+  BUILD_TOOL: 'buildTool',
+  CACHE_PROVIDER: 'cacheProvider',
+  CLIENT_FRAMEWORK: 'clientFramework',
+  CLIENT_THEME: 'clientTheme',
+  CLIENT_THEME_VARIANT: 'clientThemeVariant',
+  WITH_ADMIN_UI: 'withAdminUi',
+  CREATION_TIMESTAMP: 'creationTimestamp',
+  DATABASE_TYPE: 'databaseType',
+  DEV_DATABASE_TYPE: 'devDatabaseType',
+  DTO_SUFFIX: 'dtoSuffix',
+  ENABLE_HIBERNATE_CACHE: 'enableHibernateCache',
+  ENABLE_SWAGGER_CODEGEN: 'enableSwaggerCodegen',
+  ENABLE_TRANSLATION: 'enableTranslation',
+  ENTITY_SUFFIX: 'entitySuffix',
+  GATEWAY_SERVER_PORT: 'gatewayServerPort',
+  JHI_PREFIX: 'jhiPrefix',
+  JHIPSTER_VERSION: 'jhipsterVersion',
+  JWT_SECRET_KEY: 'jwtSecretKey',
+  LANGUAGES: 'languages',
+  MICROFRONTEND: 'microfrontend',
+  MICROFRONTENDS: 'microfrontends',
+  NATIVE_LANGUAGE: 'nativeLanguage',
+  NODE_PACKAGE_MANAGER: 'nodePackageManager',
+  PACKAGE_NAME: 'packageName',
+  PACKAGE_FOLDER: 'packageFolder',
+  PROD_DATABASE_TYPE: 'prodDatabaseType',
+  REACTIVE: 'reactive',
+  REMEMBER_ME_KEY: 'rememberMeKey',
+  SEARCH_ENGINE: 'searchEngine',
+  SERVER_PORT: 'serverPort',
+  SERVICE_DISCOVERY_TYPE: 'serviceDiscoveryType',
+  SKIP_CLIENT: 'skipClient',
+  SKIP_SERVER: 'skipServer',
+  SKIP_USER_MANAGEMENT: 'skipUserManagement',
+  TEST_FRAMEWORKS: 'testFrameworks',
+  WEBSOCKET: 'websocket',
+  ENABLE_GRADLE_DEVELOCITY: 'enableGradleDevelocity',
+  GRADLE_DEVELOCITY_HOST: 'gradleDevelocityHost',
+} as const;
+
+export const jhipsterOptionValues = {
+  // TODO refactor it mixes default values (e.g. BaseName=Jhipster) and element list (e.g. application types)
+  [optionNames.APPLICATION_TYPE]: {
+    [APPLICATION_TYPE_MONOLITH]: APPLICATION_TYPE_MONOLITH,
+    [APPLICATION_TYPE_MICROSERVICE]: APPLICATION_TYPE_MICROSERVICE,
+    [APPLICATION_TYPE_GATEWAY]: APPLICATION_TYPE_GATEWAY,
+  },
+  [optionNames.AUTHENTICATION_TYPE]: {
+    [JWT]: JWT,
+    [OAUTH2]: OAUTH2,
+    [SESSION]: SESSION,
+  },
+  [optionNames.BASE_NAME]: 'jhipster',
+  [optionNames.BLUEPRINT]: undefined,
+  [optionNames.BLUEPRINTS]: [],
+  [optionNames.BUILD_TOOL]: {
+    [MAVEN]: MAVEN,
+    [GRADLE]: GRADLE,
+  },
+  [optionNames.CACHE_PROVIDER]: {
+    [CAFFEINE]: CAFFEINE,
+    [EHCACHE]: EHCACHE,
+    [HAZELCAST]: HAZELCAST,
+    [INFINISPAN]: INFINISPAN,
+    [MEMCACHED]: MEMCACHED,
+    [REDIS]: REDIS,
+    [NO_CACHE_PROVIDER]: NO_CACHE_PROVIDER,
+  },
+  [optionNames.CLIENT_FRAMEWORK]: {
+    [ANGULAR]: ANGULAR,
+    [REACT]: REACT,
+    [VUE]: VUE,
+    [SVELTE]: SVELTE,
+    [NO]: NO,
+  },
+  [optionNames.CLIENT_THEME]: 'none',
+  [optionNames.DATABASE_TYPE]: {
+    [SQL]: SQL,
+    [MONGODB]: MONGODB,
+    [CASSANDRA]: CASSANDRA,
+    [COUCHBASE]: COUCHBASE,
+    [NEO4J]: NEO4J,
+    [NO_DATABASE]: NO_DATABASE,
+  },
+  [optionNames.DEV_DATABASE_TYPE]: {
+    // these options + the prod database type
+    [H2_DISK]: H2_DISK,
+    [H2_MEMORY]: H2_MEMORY,
+    [MYSQL]: MYSQL,
+    [MARIADB]: MARIADB,
+    [POSTGRESQL]: POSTGRESQL,
+    [ORACLE]: ORACLE,
+    [MSSQL]: MSSQL,
+  },
+  [optionNames.DTO_SUFFIX]: 'DTO',
+  [optionNames.ENABLE_HIBERNATE_CACHE]: true,
+  [optionNames.ENABLE_SWAGGER_CODEGEN]: false,
+  [optionNames.ENABLE_TRANSLATION]: true,
+  [optionNames.ENTITY_SUFFIX]: '',
+  [optionNames.JHI_PREFIX]: 'jhi',
+  [optionNames.JHIPSTER_VERSION]: '',
+  [optionNames.JWT_SECRET_KEY]: '',
+  [optionNames.LANGUAGES]: [],
+  [optionNames.NODE_PACKAGE_MANAGER]: {
+    npm: 'npm',
+  },
+  [optionNames.PACKAGE_NAME]: 'com.mycompany.myapp',
+  [optionNames.PROD_DATABASE_TYPE]: {
+    [MYSQL]: MYSQL,
+    [MARIADB]: MARIADB,
+    [POSTGRESQL]: POSTGRESQL,
+    [ORACLE]: ORACLE,
+    [MSSQL]: MSSQL,
+    [NO_DATABASE]: NO_DATABASE,
+  },
+  [optionNames.REACTIVE]: false,
+  [optionNames.REMEMBER_ME_KEY]: '',
+  [optionNames.SEARCH_ENGINE]: {
+    [ELASTICSEARCH]: ELASTICSEARCH,
+    [COUCHBASE_SEARCH_ENGINE]: COUCHBASE_SEARCH_ENGINE,
+    [NO_SEARCH_ENGINE]: NO_SEARCH_ENGINE,
+  },
+  [optionNames.SERVER_PORT]: 8080,
+  [optionNames.SERVICE_DISCOVERY_TYPE]: {
+    [EUREKA]: EUREKA,
+    [CONSUL]: CONSUL,
+    [NO_SERVICE_DISCOVERY]: NO_SERVICE_DISCOVERY,
+  },
+  [optionNames.SKIP_CLIENT]: false,
+  [optionNames.SKIP_SERVER]: false,
+  [optionNames.SKIP_USER_MANAGEMENT]: false,
+  [optionNames.TEST_FRAMEWORKS]: {
+    [CYPRESS]: CYPRESS,
+    [PLAYWRIGHT]: PLAYWRIGHT,
+    [CUCUMBER]: CUCUMBER,
+    [GATLING]: GATLING,
+  },
+  [optionNames.WEBSOCKET]: {
+    [SPRING_WEBSOCKET]: SPRING_WEBSOCKET,
+    no: NO_WEBSOCKET,
+  },
+  [optionNames.WITH_ADMIN_UI]: true,
+  [optionNames.ENABLE_GRADLE_DEVELOCITY]: false,
+  [optionNames.GRADLE_DEVELOCITY_HOST]: '',
+} as const satisfies Record<string, JDLApplicationOptionValue>;
+
+export { optionNames as OptionNames };
+export default {
+  OptionNames: optionNames,
+  OptionValues: jhipsterOptionValues,
+};

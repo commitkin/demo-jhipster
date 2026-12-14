@@ -1,0 +1,88 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+import type { ReactNode } from 'react';
+import { useLocation, Navigate, PathRouteProps } from 'react-router';
+import { Translate } from 'react-jhipster';
+
+import { useAppSelector } from 'app/config/store';
+import ErrorBoundary from 'app/shared/error/error-boundary';
+
+interface IOwnProps extends PathRouteProps {
+  hasAnyAuthorities?: string[];
+  children: ReactNode;
+}
+
+const PrivateRoute = ({ children, hasAnyAuthorities = [], ...rest }: IOwnProps) => {
+  const isAuthenticated = useAppSelector(state => state.authentication.isAuthenticated);
+  const sessionHasBeenFetched = useAppSelector(state => state.authentication.sessionHasBeenFetched);
+  const account = useAppSelector(state => state.authentication.account);
+  const isAuthorized = hasAnyAuthority(account.authorities, hasAnyAuthorities);
+  const pageLocation = useLocation();
+
+  if (!children) {
+    throw new Error(`A component needs to be specified for private route for path ${rest.path}`);
+  }
+
+  if (!sessionHasBeenFetched) {
+    return <div></div>;
+  }
+
+  if (isAuthenticated) {
+    if (isAuthorized) {
+      return <ErrorBoundary>{children}</ErrorBoundary>;
+    }
+
+    return (
+      <div className="insufficient-authority">
+        <div className="alert alert-danger">
+          <Translate contentKey="error.http.403">You are not authorized to access this page.</Translate>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Navigate
+      to={{
+        pathname: '<%- authenticationTypeOauth2 ? '/sign-in' : '/login' %>',
+        search: pageLocation.search,
+      }}
+      replace
+      state={{ from: pageLocation }}
+    />
+  );
+};
+
+export const hasAnyAuthority = (authorities: string[], hasAnyAuthorities: string[]) => {
+  if (authorities && authorities.length !== 0) {
+    if (hasAnyAuthorities.length === 0) {
+      return true;
+    }
+    return hasAnyAuthorities.some(auth => authorities.includes(auth));
+  }
+  return false;
+};
+
+/**
+ * Checks authentication before showing the children and redirects to the
+ * login page if the user is not authenticated.
+ * If hasAnyAuthorities is provided the authorization status is also
+ * checked and an error message is shown if the user is not authorized.
+ */
+export default PrivateRoute;

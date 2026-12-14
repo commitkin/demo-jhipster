@@ -1,0 +1,107 @@
+<%#
+ Copyright 2013-2026 the original author or authors from the JHipster project.
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { shallowMount } from '@vue/test-utils';
+
+import HealthModal from './health-modal.vue';
+
+type HealthModalComponentType = InstanceType<typeof HealthModal>;
+
+const healthService = { getBaseName: vi.fn(), getSubSystemName: vi.fn() };
+
+describe('Health Modal Component', () => {
+  let healthModal: HealthModalComponentType;
+
+  beforeEach(() => {
+    const wrapper = shallowMount(HealthModal, {
+      props: {
+        currentHealth: {},
+      },
+      global: {
+        stubs: {
+          'font-awesome-icon': true,
+        },
+        provide: {
+          healthService,
+        },
+      },
+    });
+    healthModal = wrapper.vm;
+  });
+
+  describe('baseName and subSystemName', () => {
+    it('should use healthService to get base name', () => {
+      healthModal.baseName('base');
+
+      expect(healthService.getBaseName).toHaveBeenCalled();
+    });
+
+    it('should use healthService to get sub system name', () => {
+      healthModal.subSystemName('base');
+
+      expect(healthService.getSubSystemName).toHaveBeenCalled();
+    });
+  });
+
+  describe('readableValue should transform data', () => {
+    it('to string when is an object', () => {
+      const result = healthModal.readableValue({ data: 1000 });
+
+      expect(result).toBe('{"data":1000}');
+    });
+
+    it('to string when is a string', () => {
+      const result = healthModal.readableValue('data');
+
+      expect(result).toBe('data');
+    });
+  });
+});
+
+describe('Health Modal Component for diskSpace', () => {
+  let healthModal: HealthModalComponentType;
+
+  beforeEach(() => {
+    const wrapper = shallowMount(HealthModal, {
+      props: {
+        currentHealth: { name: 'diskSpace' },
+      },
+      global: {
+        provide: {
+          healthService,
+        },
+      },
+    });
+    healthModal = wrapper.vm;
+  });
+
+  describe('readableValue should transform data', () => {
+    it('to GB when needed', () => {
+      const result = healthModal.readableValue(2147483648);
+
+      expect(result).toBe('2.00 GB');
+    });
+
+    it('to MB when needed', () => {
+      const result = healthModal.readableValue(214748);
+
+      expect(result).toBe('0.20 MB');
+    });
+  });
+});
