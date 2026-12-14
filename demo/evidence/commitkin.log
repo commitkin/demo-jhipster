@@ -1,0 +1,114 @@
+Commitkin production comparison | JHipster lint | 2026-12-14 UTC
+https://github.com/commitkin/demo-typescript-eslint/pull/1/checks?check_run_id=151642602595
+Commitkin App 2043789 (commitkin) | comparison 01a27488-0536-75fa-b9d9-115367c09975
+https://github.com/commitkin/demo-jhipster/actions/runs/49286545687/job/151642652183
+Execution 01a27488-0550-7bf5-95e6-dc67b7683685 | consumer efdd295db2bd8adcfd00cb92fb3e32a75219be0f
+Command verification https://github.com/commitkin/demo-jhipster/actions/runs/49286123793
+
+Producer commit mapping (typescript-eslint/typescript-eslint to commitkin/demo-typescript-eslint)
+9fbab431e518f42e33607a76803b5aa5cbc51d20 -> 38a6e3d076947a869832951494911464ed82ec5e (base)
+effa652828afba0aa730f106cb326c54a97ccfb5 -> 5573b7da9867e4022b366dfeb8cff62d30ef3971 (PR head)
+GitHub proposed merge 97400cffe83f1cf3da3aedbdf04fbb6892cc7142
+Head and merge have the same tree 51b584d90cf3b4f526511fbe60fef8498718bc21.
+Both standalone plugin builds retain 8.71.0. The candidate's three changed JS files match the npm
+8.71.1 release after removing the release's trailing sourceMappingURL comments.
+8.71.1 npm tarball SHA-256 d2914c4caf6ec5911dfa338c8598beb8f669defc79994b96599035a401b300cb
+
+JHipster generator 07cc97dcbb6a3a340c24026ddd7b0137b321864c
+Unchanged package-lock.json SHA-256 369c2fc5d09344b4fbc4cbce8e681305b9b4124951d9196c869a80abd17ed7b2
+ESLint 10.12.0 | eslint-plugin-unused-imports 4.4.1 | TypeScript 6.0.3 | typescript-eslint 8.71.0
+Linux x64 | npm 11.21.3 | node:24.24.0-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
+node --test --test-isolation=none docs/replay/lint.cjs
+One test runs npm run eslint. JHipster invokes it through npm run lint in pretest.
+Only the single locked transitive plugin tarball is replaced in each disposable installation.
+
+Selected workflow output below, with step labels and timestamps removed.
+Each section begins with the runner's installed package and dependency digests.
+The require trace identifies the plugin and rule loaded by the unused-imports wrapper.
+
+Base
+COMMITKIN_PACKAGE {"artifact":"2f20480588804dfea0c2840169add7da0da0feed3d02c68746dbb3f33156f661","installed":"2f20480588804dfea0c2840169add7da0da0feed3d02c68746dbb3f33156f661","dependencies":"851ef978edde525841bbfda79002d7f83d28fdfb28746bb63bbfee8c088ac5d4"}
+COMMITKIN_TEST_START
+v24.24.0 linux x64
+
+> generator-jhipster@9.4.0 eslint
+> eslint . --max-warnings 0
+
+Loaded by /work/node_modules/eslint-plugin-unused-imports/dist/index.mjs
+SHA256 9026fed8867adb7090776d9c2f51089e55460505ac6cabe8e4401cdf31ac09cc /work/node_modules/@typescript-eslint/eslint-plugin/dist/index.js
+SHA256 2b366eb3c7506da32dbb220fe111cb1b2c526dbe313d2dcbdb29a4f5b68d2eae /work/node_modules/@typescript-eslint/eslint-plugin/dist/rules/no-unused-vars.js
+SHA256 06f1205a1cac28082fb5fe84489d13fa82cd6f8dc84aee349e43da33fe46fd0f /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/collectUnusedVariables.js
+
+COMMITKIN_RESULTS {"passed":1,"failures":[]}
+
+Candidate
+COMMITKIN_PACKAGE {"artifact":"9bb32188b0915aed4bd877e7043f3beaa33a0691cf74436e877ed20c9f060644","installed":"9bb32188b0915aed4bd877e7043f3beaa33a0691cf74436e877ed20c9f060644","dependencies":"851ef978edde525841bbfda79002d7f83d28fdfb28746bb63bbfee8c088ac5d4"}
+COMMITKIN_TEST_START
+v24.24.0 linux x64
+
+> generator-jhipster@9.4.0 eslint
+> eslint . --max-warnings 0
+
+Loaded by /work/node_modules/eslint-plugin-unused-imports/dist/index.mjs
+SHA256 9026fed8867adb7090776d9c2f51089e55460505ac6cabe8e4401cdf31ac09cc /work/node_modules/@typescript-eslint/eslint-plugin/dist/index.js
+SHA256 0ba3a7bc8bf68e26ddcac83a33b3138ef88744da855fb8a3f9789ab304ba5c89 /work/node_modules/@typescript-eslint/eslint-plugin/dist/rules/no-unused-vars.js
+SHA256 08733ada0d3beae486c7b96839fb1fc29237403c13436098f5c05e5a2e6d8a7c /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/collectUnusedVariables.js
+SHA256 38c412ea7424e5293c13103bcf3289aa1e7e28e2795bbb1e0595ae1286b208f5 /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/isTypeOnlyReference.js
+
+/work/.mocharc.cjs
+  1:7  warning  'Module' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u   unused-imports/no-unused-vars
+  2:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+
+/work/bin/fix-bin.cjs
+  2:9  warning  'chmod' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u    unused-imports/no-unused-vars
+  3:9  warning  'join' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars
+  4:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+
+/work/bin/jhipster.cjs
+  6:29  warning  'args' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+
+/work/generators/bootstrap/internal/import-worker.cjs
+  25:9  warning  'workerData' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+  27:5  warning  'handler' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars
+
+✖ 8 problems (0 errors, 8 warnings)
+
+ESLint found too many warnings (maximum: 0).
+
+COMMITKIN_RESULTS {"passed":0,"failures":["/work/docs/replay/lint.cjs JHipster npm run eslint Error > generator-jhipster@9.4.0 eslint\n> eslint . --max-warnings 0\n\n\n\n\n\n\n\n/work/.mocharc.cjs\n  1:7  warning  'Module' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u   unused-imports/no-unused-vars\n  2:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n\n/work/bin/fix-bin.cjs\n  2:9  warning  'chmod' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u    unused-imports/no-unused-vars\n  3:9  warning  'join' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars\n  4:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n\n/work/bin/jhipster.cjs\n  6:29  warning  'args' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n\n/work/generators/bootstrap/internal/import-worker.cjs\n  25:9  warning  'workerData' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n  27:5  warning  'handler' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars\n\n✖ 8 problems (0 errors, 8 warnings)\n\nESLint found too many warnings (maximum: 0)."]}
+
+Fresh retry
+COMMITKIN_PACKAGE {"artifact":"9bb32188b0915aed4bd877e7043f3beaa33a0691cf74436e877ed20c9f060644","installed":"9bb32188b0915aed4bd877e7043f3beaa33a0691cf74436e877ed20c9f060644","dependencies":"851ef978edde525841bbfda79002d7f83d28fdfb28746bb63bbfee8c088ac5d4"}
+COMMITKIN_TEST_START
+v24.24.0 linux x64
+
+> generator-jhipster@9.4.0 eslint
+> eslint . --max-warnings 0
+
+Loaded by /work/node_modules/eslint-plugin-unused-imports/dist/index.mjs
+SHA256 9026fed8867adb7090776d9c2f51089e55460505ac6cabe8e4401cdf31ac09cc /work/node_modules/@typescript-eslint/eslint-plugin/dist/index.js
+SHA256 0ba3a7bc8bf68e26ddcac83a33b3138ef88744da855fb8a3f9789ab304ba5c89 /work/node_modules/@typescript-eslint/eslint-plugin/dist/rules/no-unused-vars.js
+SHA256 08733ada0d3beae486c7b96839fb1fc29237403c13436098f5c05e5a2e6d8a7c /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/collectUnusedVariables.js
+SHA256 38c412ea7424e5293c13103bcf3289aa1e7e28e2795bbb1e0595ae1286b208f5 /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/isTypeOnlyReference.js
+
+/work/.mocharc.cjs
+  1:7  warning  'Module' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u   unused-imports/no-unused-vars
+  2:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+
+/work/bin/fix-bin.cjs
+  2:9  warning  'chmod' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u    unused-imports/no-unused-vars
+  3:9  warning  'join' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars
+  4:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+
+/work/bin/jhipster.cjs
+  6:29  warning  'args' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+
+/work/generators/bootstrap/internal/import-worker.cjs
+  25:9  warning  'workerData' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars
+  27:5  warning  'handler' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars
+
+✖ 8 problems (0 errors, 8 warnings)
+
+ESLint found too many warnings (maximum: 0).
+
+COMMITKIN_RESULTS {"passed":0,"failures":["/work/docs/replay/lint.cjs JHipster npm run eslint Error > generator-jhipster@9.4.0 eslint\n> eslint . --max-warnings 0\n\n\n\n\n\n\n\n/work/.mocharc.cjs\n  1:7  warning  'Module' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u   unused-imports/no-unused-vars\n  2:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n\n/work/bin/fix-bin.cjs\n  2:9  warning  'chmod' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u    unused-imports/no-unused-vars\n  3:9  warning  'join' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars\n  4:7  warning  'process' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n\n/work/bin/jhipster.cjs\n  6:29  warning  'args' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n\n/work/generators/bootstrap/internal/import-worker.cjs\n  25:9  warning  'workerData' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u  unused-imports/no-unused-vars\n  27:5  warning  'handler' is assigned a value but only used as a type. Allowed unused vars must match /^_[^_]/u     unused-imports/no-unused-vars\n\n✖ 8 problems (0 errors, 8 warnings)\n\nESLint found too many warnings (maximum: 0)."]}

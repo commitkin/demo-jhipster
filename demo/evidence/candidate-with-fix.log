@@ -1,0 +1,36 @@
+Separate local passing control | JHipster lint | 2026-12-14 UTC
+Consumer commitkin/demo-jhipster efdd295db2bd8adcfd00cb92fb3e32a75219be0f
+Upstream jhipster/generator-jhipster 07cc97dcbb6a3a340c24026ddd7b0137b321864c
+Producer commitkin/demo-typescript-eslint 5573b7da9867e4022b366dfeb8cff62d30ef3971
+Upstream typescript-eslint/typescript-eslint effa652828afba0aa730f106cb326c54a97ccfb5
+Fix https://github.com/typescript-eslint/typescript-eslint/commit/706298716de5edb95ff58a1ba8806f88f87423e7
+
+Applied only that commit's src/util/isTypeOnlyReference.ts change to the candidate.
+The test is now ref.isValueReference === false. Undefined no longer counts as false.
+Recompiled with TypeScript 6.0.3 and repacked offline, keeping version 8.71.0.
+Only dist/util/isTypeOnlyReference.js changed in the compiled output. This matches the
+8.71.2 helper after removing the release's sourceMappingURL comment. The full 8.71.2
+release also contains changes outside this fix, which are excluded here.
+
+Linux x64 | npm 11.21.3 | node:24.24.0-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
+Local Docker image ID sha256:39c2dd42b7e81a98a3d8c5f6d612ec8ed1e4811ef9d02b8b8d17f6fb110a3768
+Commitkin runner/assets/suite.mjs in an offline container with a prepared npm cache
+node --test --test-isolation=none docs/replay/lint.cjs
+Same single transitive plugin location, dependency digest and JHipster npm run eslint command.
+Selected output from the successful control follows.
+
+Separate fixed control
+COMMITKIN_PACKAGE {"artifact":"04e86647e1c900e5a9e06770c1810e1c61a4e67af4866eacf9ff7d68b5811916","installed":"04e86647e1c900e5a9e06770c1810e1c61a4e67af4866eacf9ff7d68b5811916","dependencies":"851ef978edde525841bbfda79002d7f83d28fdfb28746bb63bbfee8c088ac5d4"}
+COMMITKIN_TEST_START
+v24.24.0 linux x64
+
+> generator-jhipster@9.4.0 eslint
+> eslint . --max-warnings 0
+
+Loaded by /work/node_modules/eslint-plugin-unused-imports/dist/index.mjs
+SHA256 9026fed8867adb7090776d9c2f51089e55460505ac6cabe8e4401cdf31ac09cc /work/node_modules/@typescript-eslint/eslint-plugin/dist/index.js
+SHA256 0ba3a7bc8bf68e26ddcac83a33b3138ef88744da855fb8a3f9789ab304ba5c89 /work/node_modules/@typescript-eslint/eslint-plugin/dist/rules/no-unused-vars.js
+SHA256 08733ada0d3beae486c7b96839fb1fc29237403c13436098f5c05e5a2e6d8a7c /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/collectUnusedVariables.js
+SHA256 2daed400a65244eef993b9763b030c4cbd2a5d60d71a3b19b604c775c1f0d268 /work/node_modules/@typescript-eslint/eslint-plugin/dist/util/isTypeOnlyReference.js
+
+COMMITKIN_RESULTS {"passed":1,"failures":[]}
